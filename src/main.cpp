@@ -1,50 +1,73 @@
 #include <Arduino.h>
 
-// Select your modem
-#define TINY_GSM_MODEM_SIM7600
+// ============================================================================
+//          BHARATH PI GSM AT COMMAND PASSTHROUGH PROGRAM
+// ============================================================================
+// This program passes AT commands between Serial Monitor and GSM module
+// Commands from Serial Monitor -> GSM Module
+// Responses from GSM Module -> Serial Monitor
+// ============================================================================
 
-#include <TinyGsmClient.h>
+#define GSM_TX 17  // ESP32 TX to GSM RX
+#define GSM_RX 16  // ESP32 RX to GSM TX
 
-// Define modem serial pins (adjust as per your wiring)
-#define MODEM_RX 16   // ESP32 RX <- A7672S TX
-#define MODEM_TX 17   // ESP32 TX -> A7672S RX
-HardwareSerial modemSerial(1);
-
-// Initialize TinyGSM
-TinyGsm modem(modemSerial);
+HardwareSerial gsmSerial(2);
 
 void setup() {
   Serial.begin(115200);
-  delay(3000);
-  Serial.println("ESP32 with A7672S - SMS Test");
-
-  // Start modem serial
-  modemSerial.begin(115200, SERIAL_8N1, MODEM_RX, MODEM_TX);
-
-  // Restart modem
-  Serial.println("Restarting modem...");
-  modem.restart();
-
-  // Print modem info
-  String modemInfo = modem.getModemInfo();
-  Serial.print("Modem Info: ");
-  Serial.println(modemInfo);
-
-  // Unlock SIM with PIN if required
-  // modem.simUnlock("1234");
-
-  // Send SMS
-  String number = "+919884162031";
-  String message = "Hello from ESP32 + A7672S!";
+  gsmSerial.begin(115200, SERIAL_8N1, GSM_RX, GSM_TX);
   
-  bool res = modem.sendSMS(number, message);
-  if (res) {
-    Serial.println("SMS sent successfully!");
+  delay(2000);
+  
+  Serial.println("===========================================");
+  Serial.println("   BHARATH PI GSM AT COMMAND INTERFACE    ");
+  Serial.println("===========================================");
+  Serial.println("GSM Module connected on UART2 (Pins 16/17)");
+  Serial.println("Type AT commands to communicate with GSM:");
+  Serial.println("  AT        -> Test communication");
+  Serial.println("  ATI       -> Module info");
+  Serial.println("  AT+CPIN?  -> SIM status");
+  Serial.println("  AT+CSQ    -> Signal quality");
+  Serial.println("===========================================");
+  Serial.println();
+  
+  // Test initial communication
+  Serial.println("Testing GSM module communication...");
+  gsmSerial.println("AT");
+  delay(1000);
+  
+  if (gsmSerial.available()) {
+    Serial.println("GSM module is responding!");
   } else {
-    Serial.println("SMS failed to send.");
+    Serial.println("No response from GSM module");
   }
+  
+  Serial.print("AT> ");
 }
 
 void loop() {
-  // nothing here
+  // Forward commands from Serial Monitor to GSM module
+  if (Serial.available()) {
+    String command = Serial.readStringUntil('\n');
+    command.trim();
+    
+    Serial.println(command); // Echo command
+    gsmSerial.println(command); // Send to GSM
+    
+    // Wait for response
+    delay(500);
+    
+    // Print response from GSM module
+    while (gsmSerial.available()) {
+      Serial.write(gsmSerial.read());
+    }
+    
+    Serial.println(); // New line
+    Serial.print("AT> ");
+  }
+  
+  // Forward any unsolicited messages from GSM to Serial Monitor
+  if (gsmSerial.available()) {
+    Serial.write(gsmSerial.read());
+  }
 }
